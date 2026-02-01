@@ -1212,6 +1212,8 @@ pub struct EventMetadata {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum HatBackend {
+    /// Rotate across multiple backends on each hat activation.
+    Sequence(Vec<HatBackend>),
     // Order matters for serde untagged - most specific first
     /// Kiro agent with custom agent name and optional args.
     KiroAgent {
@@ -1242,10 +1244,30 @@ impl HatBackend {
     /// Converts to CLI backend string for execution.
     pub fn to_cli_backend(&self) -> String {
         match self {
+            HatBackend::Sequence(backends) => backends
+                .first()
+                .and_then(|backend| backend.resolve_for_activation(0))
+                .map(|backend| backend.to_cli_backend())
+                .unwrap_or_else(|| "unknown".to_string()),
             HatBackend::Named(name) => name.clone(),
             HatBackend::NamedWithArgs { backend_type, .. } => backend_type.clone(),
             HatBackend::KiroAgent { .. } => "kiro".to_string(),
             HatBackend::Custom { .. } => "custom".to_string(),
+        }
+    }
+
+    /// Resolves the effective backend for a given activation index.
+    pub fn resolve_for_activation(&self, activation_index: u32) -> Option<HatBackend> {
+        match self {
+            HatBackend::Sequence(backends) => {
+                if backends.is_empty() {
+                    None
+                } else {
+                    let idx = (activation_index as usize) % backends.len();
+                    backends[idx].resolve_for_activation(activation_index)
+                }
+            }
+            _ => Some(self.clone()),
         }
     }
 }
@@ -2085,6 +2107,46 @@ args: ["--flag", "value"]
             }
             _ => panic!("Expected Custom variant"),
         }
+    }
+
+    #[test]
+    fn test_hat_backend_sequence() {
+        let yaml = r#"
+- "claude"
+- "codex"
+"#;
+        let backend: HatBackend = serde_yaml::from_str(yaml).unwrap();
+        match backend {
+            HatBackend::Sequence(backends) => {
+                assert_eq!(backends.len(), 2);
+                match &backends[0] {
+                    HatBackend::Named(name) => assert_eq!(name, "claude"),
+                    _ => panic!("Expected first backend to be Named"),
+                }
+                match &backends[1] {
+                    HatBackend::Named(name) => assert_eq!(name, "codex"),
+                    _ => panic!("Expected second backend to be Named"),
+                }
+            }
+            _ => panic!("Expected Sequence variant"),
+        }
+    }
+
+    #[test]
+    fn test_hat_backend_sequence_resolves_by_activation() {
+        let backend = HatBackend::Sequence(vec![
+            HatBackend::Named("claude".to_string()),
+            HatBackend::Named("codex".to_string()),
+        ]);
+
+        let first = backend.resolve_for_activation(0).unwrap();
+        assert_eq!(first.to_cli_backend(), "claude");
+
+        let second = backend.resolve_for_activation(1).unwrap();
+        assert_eq!(second.to_cli_backend(), "codex");
+
+        let third = backend.resolve_for_activation(2).unwrap();
+        assert_eq!(third.to_cli_backend(), "claude");
     }
 
     #[test]

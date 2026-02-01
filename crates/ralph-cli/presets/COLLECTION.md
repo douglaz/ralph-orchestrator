@@ -248,7 +248,43 @@ hats:
 
 ---
 
-## 5. `mob-programming.yml` — Virtual Mob Session
+## 5. `alternating-backends.yml` — Rotating Backend Pipeline
+
+**Pattern**: Pipeline  
+**Philosophy**: Compare model behavior by alternating backends per hat activation.
+
+```yaml
+# Spec -> implement -> review, with per-hat backend rotation
+
+hats:
+  spec_writer:
+    name: "Spec Writer"
+    triggers: ["spec.start"]
+    publishes: ["spec.ready"]
+    backend:
+      - "claude"
+      - "codex"
+
+  implementer:
+    name: "Implementer"
+    triggers: ["spec.ready", "review.changes_requested"]
+    publishes: ["impl.done"]
+    backend:
+      - "codex"
+      - "claude"
+
+  reviewer:
+    name: "Reviewer"
+    triggers: ["impl.done"]
+    publishes: ["review.changes_requested"]
+    backend:
+      - "claude"
+      - "codex"
+```
+
+---
+
+## 6. `mob-programming.yml` — Virtual Mob Session
 
 **Pattern**: Rotating Roles
 **Philosophy**: Multiple perspectives on the same code.
@@ -306,7 +342,7 @@ hats:
 
 ---
 
-## 6. `scientific-method.yml` — Hypothesis-Driven Debugging
+## 7. `scientific-method.yml` — Hypothesis-Driven Debugging
 
 **Pattern**: Scientific Investigation
 **Philosophy**: Debug like a scientist—hypothesize, experiment, conclude.
@@ -374,7 +410,7 @@ hats:
 
 ---
 
-## 7. `code-archaeology.yml` — Legacy Code Understanding
+## 8. `code-archaeology.yml` — Legacy Code Understanding
 
 **Pattern**: Archaeological Dig
 **Philosophy**: Understand before you change.
@@ -448,7 +484,7 @@ hats:
 
 ---
 
-## 8. `performance-optimization.yml` — Measure-Optimize-Verify
+## 9. `performance-optimization.yml` — Measure-Optimize-Verify
 
 **Pattern**: Data-Driven Optimization
 **Philosophy**: No optimization without measurement.
@@ -506,7 +542,7 @@ hats:
 
 ---
 
-## 9. `api-design.yml` — Consumer-Driven API Design
+## 10. `api-design.yml` — Consumer-Driven API Design
 
 **Pattern**: Outside-In Design
 **Philosophy**: Design APIs from the consumer's perspective.
@@ -580,7 +616,7 @@ hats:
 
 ---
 
-## 10. `documentation-first.yml` — README-Driven Development
+## 11. `documentation-first.yml` — README-Driven Development
 
 **Pattern**: Documentation-First
 **Philosophy**: If you can't explain it simply, you don't understand it.
@@ -645,7 +681,7 @@ hats:
 
 ---
 
-## 11. `incident-response.yml` — Production Incident Handling
+## 12. `incident-response.yml` — Production Incident Handling
 
 **Pattern**: OODA Loop (Observe-Orient-Decide-Act)
 **Philosophy**: Fast, structured response to production issues.
@@ -715,7 +751,7 @@ hats:
 
 ---
 
-## 12. `migration-safety.yml` — Safe Database/System Migration
+## 13. `migration-safety.yml` — Safe Database/System Migration
 
 **Pattern**: Expand-Contract Migration
 **Philosophy**: Never break production during migrations.
@@ -786,7 +822,7 @@ hats:
 
 ---
 
-## 13. `confession-loop.yml` - Confidence-Gated Completion
+## 14. `confession-loop.yml` - Confidence-Gated Completion
 
 **Pattern**: Critic-Actor with Verification Gate  
 **Philosophy**: Separate usefulness from honesty. Do not allow completion until a self-audit reports a high confidence score.
@@ -820,6 +856,7 @@ hats:
 | `adversarial-review` | Security-critical code |
 | `socratic-learning` | Learning a new codebase |
 | `spec-driven` | Features with complex requirements |
+| `alternating-backends` | Compare Claude/Codex across roles |
 | `mob-programming` | Need multiple perspectives |
 | `scientific-method` | Debugging mysterious bugs |
 | `code-archaeology` | Modifying legacy code |

@@ -27,6 +27,11 @@ const PRESETS: &[EmbeddedPreset] = &[
         content: include_str!("../presets/adversarial-review.yml"),
     },
     EmbeddedPreset {
+        name: "alternating-backends",
+        description: "Spec -> implement -> review with per-hat backend rotation",
+        content: include_str!("../presets/alternating-backends.yml"),
+    },
+    EmbeddedPreset {
         name: "api-design",
         description: "API-First Design Workflow",
         content: include_str!("../presets/api-design.yml"),
@@ -172,7 +177,7 @@ mod tests {
     #[test]
     fn test_list_presets_returns_all() {
         let presets = list_presets();
-        assert_eq!(presets.len(), 25, "Expected 25 presets");
+        assert_eq!(presets.len(), 26, "Expected 26 presets");
     }
 
     #[test]
@@ -271,8 +276,9 @@ mod tests {
     #[test]
     fn test_preset_names_returns_all_names() {
         let names = preset_names();
-        assert_eq!(names.len(), 25);
+        assert_eq!(names.len(), 26);
         assert!(names.contains(&"confession-loop"));
+        assert!(names.contains(&"alternating-backends"));
         assert!(names.contains(&"tdd-red-green"));
         assert!(names.contains(&"debug"));
         assert!(names.contains(&"merge-loop"));

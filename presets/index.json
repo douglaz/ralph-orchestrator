@@ -5,6 +5,11 @@
     "category": "review"
   },
   {
+    "name": "alternating-backends",
+    "description": "Spec -> implement -> review with per-hat backend rotation",
+    "category": "workflow"
+  },
+  {
     "name": "api-design",
     "description": "Design APIs from the consumer's perspective",
     "category": "workflow"

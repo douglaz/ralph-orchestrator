@@ -775,12 +775,12 @@ pub async fn run_loop_impl(
 
         // Step 1: Get hat backend configuration for the active hat
         // Use display_hat (the active hat) instead of hat_id ("ralph" in multi-hat mode)
-        let hat_backend_opt = event_loop.get_hat_backend(&display_hat);
+        let hat_backend_opt = event_loop.get_hat_backend_for_execution(&display_hat);
 
         // Step 2: Resolve effective backend and determine backend name for timeout
         // Note: backend_name_for_timeout is owned String to avoid lifetime issues with hat_backend reference
         let (effective_backend, backend_name_for_timeout): (CliBackend, String) =
-            match hat_backend_opt {
+            match hat_backend_opt.as_ref() {
                 Some(hat_backend) => {
                     // Hat has custom backend configuration
                     match CliBackend::from_hat_backend(hat_backend) {
@@ -813,6 +813,7 @@ pub async fn run_loop_impl(
                                         .unwrap_or("custom")
                                         .to_string()
                                 }
+                                ralph_core::HatBackend::Sequence(_) => "custom".to_string(),
                             };
 
                             (hat_backend_instance, backend_name)

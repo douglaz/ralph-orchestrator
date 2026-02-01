@@ -1168,6 +1168,43 @@ hats:
 }
 
 #[test]
+fn test_get_hat_backend_for_execution_rotates() {
+    let yaml = r#"
+hats:
+  spec_writer:
+    name: "Spec Writer"
+    triggers: ["task.start"]
+    backend:
+      - "claude"
+      - "codex"
+"#;
+    let config: RalphConfig = serde_yaml::from_str(yaml).unwrap();
+    let mut event_loop = EventLoop::new(config);
+    let ralph_id = HatId::new("ralph");
+    let hat_id = HatId::new("spec_writer");
+
+    event_loop.bus.publish(Event::new("task.start", "Spec 1"));
+    let _ = event_loop.build_prompt(&ralph_id).unwrap();
+    let first_backend = event_loop
+        .get_hat_backend_for_execution(&hat_id)
+        .unwrap();
+    match first_backend {
+        HatBackend::Named(name) => assert_eq!(name, "claude"),
+        _ => panic!("Expected Named backend"),
+    }
+
+    event_loop.bus.publish(Event::new("task.start", "Spec 2"));
+    let _ = event_loop.build_prompt(&ralph_id).unwrap();
+    let second_backend = event_loop
+        .get_hat_backend_for_execution(&hat_id)
+        .unwrap();
+    match second_backend {
+        HatBackend::Named(name) => assert_eq!(name, "codex"),
+        _ => panic!("Expected Named backend"),
+    }
+}
+
+#[test]
 fn test_get_hat_backend_with_kiro_agent() {
     let yaml = r#"
 hats:

@@ -180,7 +180,7 @@ Specialized personas for hat-based mode.
 | `publishes` | list | Yes | Allowed event types |
 | `default_publishes` | string | No | Default event if none explicit |
 | `max_activations` | integer | No | Limit activations |
-| `backend` | string | No | Backend override |
+| `backend` | string or list | No | Backend override (list rotates per activation) |
 | `instructions` | string | Yes | Hat-specific prompt |
 
 ## Example Configurations

@@ -200,6 +200,7 @@ impl CliBackend {
     /// Returns error if the backend configuration is invalid.
     pub fn from_hat_backend(hat_backend: &HatBackend) -> Result<Self, CustomBackendError> {
         match hat_backend {
+            HatBackend::Sequence(_) => Err(CustomBackendError),
             HatBackend::Named(name) => Self::from_name(name),
             HatBackend::NamedWithArgs { backend_type, args } => {
                 Self::from_name_with_args(backend_type, args)
@@ -1020,6 +1021,16 @@ mod tests {
         let backend = CliBackend::from_hat_backend(&hat_backend).unwrap();
         assert_eq!(backend.command, "my-cli");
         assert_eq!(backend.args, vec!["--flag"]);
+    }
+
+    #[test]
+    fn test_from_hat_backend_sequence_errors() {
+        let hat_backend = HatBackend::Sequence(vec![
+            HatBackend::Named("claude".to_string()),
+            HatBackend::Named("codex".to_string()),
+        ]);
+        let result = CliBackend::from_hat_backend(&hat_backend);
+        assert!(result.is_err());
     }
 
     // ─────────────────────────────────────────────────────────────────────────

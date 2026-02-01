@@ -1,0 +1,77 @@
+# Alternating Backends Preset
+#
+# Spec -> Implement -> Review with per-hat backend rotation.
+#
+# Usage:
+#   ralph run --config presets/alternating-backends.yml --prompt "Add X"
+#
+# Flow:
+#   spec.start -> [spec_writer] -> spec.ready -> [implementer] -> impl.done -> [reviewer]
+#     -> review.changes_requested -> [implementer] -> ...
+#     -> LOOP_COMPLETE (on approval)
+#
+# Note: Each hat's backend list rotates per activation.
+
+event_loop:
+  starting_event: "spec.start"
+  completion_promise: "LOOP_COMPLETE"
+  max_iterations: 50
+  max_runtime_seconds: 7200
+  checkpoint_interval: 5
+
+cli:
+  backend: "claude"
+
+hats:
+  spec_writer:
+    name: "Spec Writer"
+    description: "Writes a clear spec before implementation."
+    triggers: ["spec.start"]
+    publishes: ["spec.ready"]
+    backend:
+      - "claude"
+      - "codex"
+    instructions: |
+      Write a short, unambiguous spec for the requested change.
+
+      Include:
+      - Summary (1 sentence)
+      - Acceptance criteria (Given/When/Then)
+      - Examples with concrete values
+      - Edge cases
+
+      Publish spec.ready when complete.
+
+  implementer:
+    name: "Implementer"
+    description: "Implements the approved spec with verification."
+    triggers: ["spec.ready", "review.changes_requested"]
+    publishes: ["impl.done"]
+    backend:
+      - "codex"
+      - "claude"
+    instructions: |
+      Implement the spec exactly as written.
+
+      Required:
+      - Update code and tests
+      - Run verification (tests/build)
+
+      Publish impl.done with evidence of verification.
+
+  reviewer:
+    name: "Reviewer"
+    description: "Reviews the implementation and requests changes if needed."
+    triggers: ["impl.done"]
+    publishes: ["review.changes_requested"]
+    backend:
+      - "claude"
+      - "codex"
+    instructions: |
+      Review the implementation for correctness and completeness.
+
+      If changes are needed:
+      - Publish review.changes_requested with concrete feedback
+
+      If approved:
+      - Output LOOP_COMPLETE

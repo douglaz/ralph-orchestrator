@@ -171,6 +171,35 @@ hats:
     instructions: "Implement..."
 ```
 
+## Rotating Backends Per Hat
+
+You can rotate backends for a hat on each activation by providing a list.
+The list loops in order (activation 1 uses the first backend, activation 2 the second, and so on).
+
+```yaml
+hats:
+  spec_writer:
+    name: "Spec Writer"
+    triggers: ["task.start"]
+    backend:
+      - "claude"
+      - "codex"
+
+  implementer:
+    name: "Implementer"
+    triggers: ["spec.ready"]
+    backend:
+      - "codex"
+      - "claude"
+
+  reviewer:
+    name: "Reviewer"
+    triggers: ["impl.ready"]
+    backend:
+      - "claude"
+      - "codex"
+```
+
 ## Custom Backends
 
 For unsupported CLIs, use the custom backend:

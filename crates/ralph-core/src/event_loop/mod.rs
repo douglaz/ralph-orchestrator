@@ -470,6 +470,22 @@ impl EventLoop {
             .and_then(|config| config.backend.as_ref())
     }
 
+    /// Gets the effective backend for a hat execution, resolving any rotation.
+    pub fn get_hat_backend_for_execution(&self, hat_id: &HatId) -> Option<HatBackend> {
+        let backend = self.get_hat_backend(hat_id)?;
+        let activation_index = self.hat_activation_index(hat_id);
+        backend.resolve_for_activation(activation_index)
+    }
+
+    fn hat_activation_index(&self, hat_id: &HatId) -> u32 {
+        self.state
+            .hat_activation_counts
+            .get(hat_id)
+            .copied()
+            .unwrap_or(0)
+            .saturating_sub(1)
+    }
+
     /// Adds an observer that receives all published events.
     ///
     /// Multiple observers can be added (e.g., session recorder + TUI).
@@ -836,6 +852,9 @@ impl EventLoop {
         // next_hat() always returns "ralph" when custom hats are defined.
         // But we keep this code path for backward compatibility and tests.
         let events = self.bus.take_pending(&hat_id.clone());
+        if !events.is_empty() {
+            self.record_hat_activations(&[hat_id.clone()]);
+        }
         let events_context = events
             .iter()
             .map(|e| Self::format_event(e))
