@@ -200,6 +200,31 @@ hats:
       - "codex"
 ```
 
+## Cycle-Scoped Rotation
+
+Use cycle rotation to keep the same backend during a review/rework cycle and only rotate
+after a boundary event (for example, `review.approved`).
+
+```yaml
+rotation:
+  mode: "cycle"
+  cycle_events: ["review.approved"]
+  groups:
+    spec_flow:
+      hats: ["spec_writer", "implementer", "reviewer"]
+      cycles:
+        - spec_writer: "claude"
+          implementer: "codex"
+          reviewer: "claude"
+        - spec_writer: "codex"
+          implementer: "claude"
+          reviewer: "codex"
+```
+
+Notes:
+- Explicit `hats.<hat>.backend` overrides cycle rotation for that hat.
+- Cycle events advance every group defined under `rotation.groups`.
+
 ## Custom Backends
 
 For unsupported CLIs, use the custom backend:

@@ -1,6 +1,6 @@
 # Alternating Backends Preset
 #
-# Spec -> Implement -> Review with per-hat backend rotation.
+# Spec -> Implement -> Review with cycle-scoped backend rotation.
 #
 # Usage:
 #   ralph run --config presets/alternating-backends.yml --prompt "Add X"
@@ -8,9 +8,9 @@
 # Flow:
 #   spec.start -> [spec_writer] -> spec.ready -> [implementer] -> impl.done -> [reviewer]
 #     -> review.changes_requested -> [implementer] -> ...
-#     -> LOOP_COMPLETE (on approval)
+#     -> review.approved -> [spec_writer] -> LOOP_COMPLETE (if no new work)
 #
-# Note: Each hat's backend list rotates per activation.
+# Note: Backends rotate only when review.approved is emitted.
 
 event_loop:
   starting_event: "spec.start"
@@ -22,15 +22,26 @@ event_loop:
 cli:
   backend: "claude"
 
+rotation:
+  mode: "cycle"
+  cycle_events: ["review.approved"]
+  groups:
+    spec_flow:
+      hats: ["spec_writer", "implementer", "reviewer"]
+      cycles:
+        - spec_writer: "claude"
+          implementer: "codex"
+          reviewer: "claude"
+        - spec_writer: "codex"
+          implementer: "claude"
+          reviewer: "codex"
+
 hats:
   spec_writer:
     name: "Spec Writer"
     description: "Writes a clear spec before implementation."
-    triggers: ["spec.start"]
-    publishes: ["spec.ready"]
-    backend:
-      - "claude"
-      - "codex"
+    triggers: ["spec.start", "review.approved"]
+    publishes: ["spec.ready", "LOOP_COMPLETE"]
     instructions: |
       Write a short, unambiguous spec for the requested change.
 
@@ -41,15 +52,13 @@ hats:
       - Edge cases
 
       Publish spec.ready when complete.
+      If there is no new work, emit LOOP_COMPLETE.
 
   implementer:
     name: "Implementer"
     description: "Implements the approved spec with verification."
     triggers: ["spec.ready", "review.changes_requested"]
     publishes: ["impl.done"]
-    backend:
-      - "codex"
-      - "claude"
     instructions: |
       Implement the spec exactly as written.
 
@@ -63,10 +72,7 @@ hats:
     name: "Reviewer"
     description: "Reviews the implementation and requests changes if needed."
     triggers: ["impl.done"]
-    publishes: ["review.changes_requested"]
-    backend:
-      - "claude"
-      - "codex"
+    publishes: ["review.changes_requested", "review.approved"]
     instructions: |
       Review the implementation for correctness and completeness.
 
@@ -74,4 +80,4 @@ hats:
       - Publish review.changes_requested with concrete feedback
 
       If approved:
-      - Output LOOP_COMPLETE
+      - Publish review.approved with a brief summary

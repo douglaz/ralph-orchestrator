@@ -8,7 +8,7 @@ mod tests;
 
 pub use loop_state::LoopState;
 
-use crate::config::{HatBackend, InjectMode, RalphConfig};
+use crate::config::{HatBackend, InjectMode, RalphConfig, RotationMode};
 use crate::event_parser::EventParser;
 use crate::event_reader::EventReader;
 use crate::hat_registry::HatRegistry;
@@ -472,9 +472,12 @@ impl EventLoop {
 
     /// Gets the effective backend for a hat execution, resolving any rotation.
     pub fn get_hat_backend_for_execution(&self, hat_id: &HatId) -> Option<HatBackend> {
-        let backend = self.get_hat_backend(hat_id)?;
-        let activation_index = self.hat_activation_index(hat_id);
-        backend.resolve_for_activation(activation_index)
+        if let Some(backend) = self.get_hat_backend(hat_id) {
+            let activation_index = self.hat_activation_index(hat_id);
+            return backend.resolve_for_activation(activation_index);
+        }
+
+        self.get_cycle_backend_for_hat(hat_id)
     }
 
     fn hat_activation_index(&self, hat_id: &HatId) -> u32 {
@@ -484,6 +487,68 @@ impl EventLoop {
             .copied()
             .unwrap_or(0)
             .saturating_sub(1)
+    }
+
+    fn get_cycle_backend_for_hat(&self, hat_id: &HatId) -> Option<HatBackend> {
+        if self.config.rotation.mode != RotationMode::Cycle {
+            return None;
+        }
+
+        let (group_name, group) = self
+            .config
+            .rotation
+            .cycle_group_for_hat(hat_id.as_str())?;
+
+        if group.cycles.is_empty() {
+            return None;
+        }
+
+        let cycle_index = self
+            .state
+            .cycle_rotation_indices
+            .get(group_name)
+            .copied()
+            .unwrap_or(0);
+
+        let idx = (cycle_index as usize) % group.cycles.len();
+        let backend = group.cycles.get(idx)?.get(hat_id.as_str())?.clone();
+
+        match backend {
+            HatBackend::Sequence(_) => backend.resolve_for_activation(0),
+            _ => Some(backend),
+        }
+    }
+
+    fn apply_cycle_rotation_events(&mut self, events: &[Event]) {
+        if self.config.rotation.mode != RotationMode::Cycle {
+            return;
+        }
+
+        for event in events {
+            if self.config.rotation.is_cycle_event(event.topic.as_str()) {
+                self.advance_cycle_rotation_groups();
+            }
+        }
+    }
+
+    fn advance_cycle_rotation_groups(&mut self) {
+        if self.config.rotation.mode != RotationMode::Cycle {
+            return;
+        }
+
+        for (group_name, group) in &self.config.rotation.groups {
+            let cycles_len = group.cycles.len() as u32;
+            if cycles_len == 0 {
+                continue;
+            }
+
+            let entry = self
+                .state
+                .cycle_rotation_indices
+                .entry(group_name.clone())
+                .or_insert(0);
+            *entry = (*entry + 1) % cycles_len;
+        }
     }
 
     /// Adds an observer that receives all published events.
@@ -1804,6 +1869,8 @@ impl EventLoop {
                 validated_events.push(Event::new(event.topic.as_str(), &payload));
             }
         }
+
+        self.apply_cycle_rotation_events(&validated_events);
 
         // Track build.blocked events for thrashing detection
         let blocked_events: Vec<_> = validated_events

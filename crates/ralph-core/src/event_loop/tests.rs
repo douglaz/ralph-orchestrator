@@ -1205,6 +1205,105 @@ hats:
 }
 
 #[test]
+fn test_cycle_rotation_stable_until_approval() {
+    use tempfile::tempdir;
+
+    let yaml = r#"
+rotation:
+  mode: "cycle"
+  cycle_events: ["review.approved"]
+  groups:
+    spec_flow:
+      hats: ["spec_writer", "implementer", "reviewer"]
+      cycles:
+        - spec_writer: "claude"
+          implementer: "codex"
+          reviewer: "claude"
+        - spec_writer: "codex"
+          implementer: "claude"
+          reviewer: "codex"
+hats:
+  spec_writer:
+    name: "Spec Writer"
+    triggers: ["spec.start"]
+  implementer:
+    name: "Implementer"
+    triggers: ["spec.ready", "review.changes_requested"]
+  reviewer:
+    name: "Reviewer"
+    triggers: ["impl.done"]
+"#;
+    let config: RalphConfig = serde_yaml::from_str(yaml).unwrap();
+    let temp_dir = tempdir().unwrap();
+    let events_path = temp_dir.path().join("events.jsonl");
+    let mut event_loop = EventLoop::new(config);
+    event_loop.event_reader = crate::event_reader::EventReader::new(&events_path);
+    event_loop.initialize("Test");
+
+    let implementer_id = HatId::new("implementer");
+
+    let initial_backend = event_loop
+        .get_hat_backend_for_execution(&implementer_id)
+        .unwrap();
+    match initial_backend {
+        HatBackend::Named(name) => assert_eq!(name, "codex"),
+        _ => panic!("Expected Named backend"),
+    }
+
+    write_event_to_jsonl(&events_path, "review.changes_requested", "needs work");
+    let _ = event_loop.process_events_from_jsonl();
+
+    let same_cycle_backend = event_loop
+        .get_hat_backend_for_execution(&implementer_id)
+        .unwrap();
+    match same_cycle_backend {
+        HatBackend::Named(name) => assert_eq!(name, "codex"),
+        _ => panic!("Expected Named backend"),
+    }
+
+    write_event_to_jsonl(&events_path, "review.approved", "looks good");
+    let _ = event_loop.process_events_from_jsonl();
+
+    let rotated_backend = event_loop
+        .get_hat_backend_for_execution(&implementer_id)
+        .unwrap();
+    match rotated_backend {
+        HatBackend::Named(name) => assert_eq!(name, "claude"),
+        _ => panic!("Expected Named backend"),
+    }
+}
+
+#[test]
+fn test_cycle_rotation_respects_hat_override() {
+    let yaml = r#"
+rotation:
+  mode: "cycle"
+  cycle_events: ["review.approved"]
+  groups:
+    spec_flow:
+      hats: ["implementer"]
+      cycles:
+        - implementer: "codex"
+hats:
+  implementer:
+    name: "Implementer"
+    triggers: ["spec.ready"]
+    backend: "gemini"
+"#;
+    let config: RalphConfig = serde_yaml::from_str(yaml).unwrap();
+    let event_loop = EventLoop::new(config);
+
+    let implementer_id = HatId::new("implementer");
+    let backend = event_loop
+        .get_hat_backend_for_execution(&implementer_id)
+        .unwrap();
+    match backend {
+        HatBackend::Named(name) => assert_eq!(name, "gemini"),
+        _ => panic!("Expected Named backend"),
+    }
+}
+
+#[test]
 fn test_get_hat_backend_with_kiro_agent() {
     let yaml = r#"
 hats:

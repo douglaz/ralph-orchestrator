@@ -42,6 +42,9 @@ pub struct LoopState {
     /// Hats for which `<hat_id>.exhausted` has been emitted.
     pub exhausted_hats: HashSet<HatId>,
 
+    /// Current cycle rotation indices per group.
+    pub cycle_rotation_indices: HashMap<String, u32>,
+
     /// When the last Telegram check-in message was sent.
     /// `None` means no check-in has been sent yet.
     pub last_checkin_at: Option<Instant>,
@@ -64,6 +67,7 @@ impl Default for LoopState {
             completion_requested: false,
             hat_activation_counts: HashMap::new(),
             exhausted_hats: HashSet::new(),
+            cycle_rotation_indices: HashMap::new(),
             last_checkin_at: None,
         }
     }

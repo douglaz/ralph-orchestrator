@@ -251,35 +251,40 @@ hats:
 ## 5. `alternating-backends.yml` — Rotating Backend Pipeline
 
 **Pattern**: Pipeline  
-**Philosophy**: Compare model behavior by alternating backends per hat activation.
+**Philosophy**: Compare model behavior by alternating backends per review cycle.
 
 ```yaml
-# Spec -> implement -> review, with per-hat backend rotation
+# Spec -> implement -> review, with cycle-scoped backend rotation
+
+rotation:
+  mode: "cycle"
+  cycle_events: ["review.approved"]
+  groups:
+    spec_flow:
+      hats: ["spec_writer", "implementer", "reviewer"]
+      cycles:
+        - spec_writer: "claude"
+          implementer: "codex"
+          reviewer: "claude"
+        - spec_writer: "codex"
+          implementer: "claude"
+          reviewer: "codex"
 
 hats:
   spec_writer:
     name: "Spec Writer"
-    triggers: ["spec.start"]
-    publishes: ["spec.ready"]
-    backend:
-      - "claude"
-      - "codex"
+    triggers: ["spec.start", "review.approved"]
+    publishes: ["spec.ready", "LOOP_COMPLETE"]
 
   implementer:
     name: "Implementer"
     triggers: ["spec.ready", "review.changes_requested"]
     publishes: ["impl.done"]
-    backend:
-      - "codex"
-      - "claude"
 
   reviewer:
     name: "Reviewer"
     triggers: ["impl.done"]
-    publishes: ["review.changes_requested"]
-    backend:
-      - "claude"
-      - "codex"
+    publishes: ["review.changes_requested", "review.approved"]
 ```
 
 ---
@@ -856,7 +861,7 @@ hats:
 | `adversarial-review` | Security-critical code |
 | `socratic-learning` | Learning a new codebase |
 | `spec-driven` | Features with complex requirements |
-| `alternating-backends` | Compare Claude/Codex across roles |
+| `alternating-backends` | Compare Claude/Codex across review cycles |
 | `mob-programming` | Need multiple perspectives |
 | `scientific-method` | Debugging mysterious bugs |
 | `code-archaeology` | Modifying legacy code |

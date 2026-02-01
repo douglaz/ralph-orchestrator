@@ -6,7 +6,7 @@
   },
   {
     "name": "alternating-backends",
-    "description": "Spec -> implement -> review with per-hat backend rotation",
+    "description": "Spec -> implement -> review with cycle-scoped backend rotation",
     "category": "workflow"
   },
   {

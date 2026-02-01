@@ -40,6 +40,10 @@ pub struct RalphConfig {
     #[serde(default)]
     pub events: HashMap<String, EventMetadata>,
 
+    /// Backend rotation configuration for hat-based workflows.
+    #[serde(default)]
+    pub rotation: RotationConfig,
+
     // ─────────────────────────────────────────────────────────────────────────
     // V1 COMPATIBILITY FIELDS (flat format)
     // These map to nested v2 fields for backwards compatibility.
@@ -148,6 +152,7 @@ impl Default for RalphConfig {
             core: CoreConfig::default(),
             hats: HashMap::new(),
             events: HashMap::new(),
+            rotation: RotationConfig::default(),
             // V1 compatibility fields
             agent: None,
             agent_priority: vec![],
@@ -455,6 +460,37 @@ impl RalphConfig {
                         });
                     }
                     trigger_to_hat.insert(trigger.as_str(), hat_id.as_str());
+                }
+            }
+        }
+
+        if self.rotation.is_cycle() {
+            if self.rotation.cycle_events.is_empty() {
+                warnings.push(ConfigWarning::InvalidValue {
+                    field: "rotation.cycle_events".to_string(),
+                    message: "Cycle rotation enabled but no cycle_events configured".to_string(),
+                });
+            }
+
+            if self.rotation.groups.is_empty() {
+                warnings.push(ConfigWarning::InvalidValue {
+                    field: "rotation.groups".to_string(),
+                    message: "Cycle rotation enabled but no groups configured".to_string(),
+                });
+            }
+
+            for (group_name, group) in &self.rotation.groups {
+                if group.hats.is_empty() {
+                    warnings.push(ConfigWarning::InvalidValue {
+                        field: format!("rotation.groups.{}.hats", group_name),
+                        message: "Rotation group has no hats".to_string(),
+                    });
+                }
+                if group.cycles.is_empty() {
+                    warnings.push(ConfigWarning::InvalidValue {
+                        field: format!("rotation.groups.{}.cycles", group_name),
+                        message: "Rotation group has no cycles".to_string(),
+                    });
                 }
             }
         }
@@ -1270,6 +1306,73 @@ impl HatBackend {
             _ => Some(self.clone()),
         }
     }
+}
+
+/// Backend rotation configuration for hat workflows.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct RotationConfig {
+    /// Rotation mode for hats.
+    #[serde(default)]
+    pub mode: RotationMode,
+
+    /// Events that advance the cycle rotation.
+    #[serde(default)]
+    pub cycle_events: Vec<String>,
+
+    /// Named rotation groups.
+    #[serde(default)]
+    pub groups: HashMap<String, CycleRotationGroup>,
+}
+
+/// Rotation modes for backend selection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RotationMode {
+    None,
+    Cycle,
+}
+
+impl Default for RotationMode {
+    fn default() -> Self {
+        RotationMode::None
+    }
+}
+
+impl RotationConfig {
+    /// Returns true if cycle rotation is enabled.
+    pub fn is_cycle(&self) -> bool {
+        self.mode == RotationMode::Cycle
+    }
+
+    /// Returns true if a topic should advance cycle rotation.
+    pub fn is_cycle_event(&self, topic: &str) -> bool {
+        self.cycle_events.iter().any(|event| event == topic)
+    }
+
+    /// Finds the cycle rotation group that contains the given hat.
+    pub fn cycle_group_for_hat(&self, hat_id: &str) -> Option<(&str, &CycleRotationGroup)> {
+        let mut groups: Vec<_> = self.groups.iter().collect();
+        groups.sort_by(|a, b| a.0.cmp(b.0));
+
+        for (name, group) in groups {
+            if group.hats.iter().any(|hat| hat == hat_id) {
+                return Some((name.as_str(), group));
+            }
+        }
+        None
+    }
+}
+
+/// A cycle rotation group that maps hats to backends per cycle.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct CycleRotationGroup {
+    /// Hats included in this rotation group.
+    #[serde(default)]
+    pub hats: Vec<String>,
+
+    /// Cycle mappings from hat ID to backend.
+    #[serde(default)]
+    pub cycles: Vec<HashMap<String, HatBackend>>,
 }
 
 /// Configuration for a single hat.
@@ -2147,6 +2250,35 @@ args: ["--flag", "value"]
 
         let third = backend.resolve_for_activation(2).unwrap();
         assert_eq!(third.to_cli_backend(), "claude");
+    }
+
+    #[test]
+    fn test_rotation_config_cycle_parses() {
+        let yaml = r#"
+rotation:
+  mode: "cycle"
+  cycle_events: ["review.approved"]
+  groups:
+    spec_flow:
+      hats: ["spec_writer", "implementer", "reviewer"]
+      cycles:
+        - spec_writer: "claude"
+          implementer: "codex"
+          reviewer: "claude"
+        - spec_writer: "codex"
+          implementer: "claude"
+          reviewer: "codex"
+"#;
+        let config: RalphConfig = serde_yaml::from_str(yaml).unwrap();
+        assert!(config.rotation.is_cycle());
+        assert_eq!(config.rotation.cycle_events, vec!["review.approved"]);
+
+        let (group_name, group) = config
+            .rotation
+            .cycle_group_for_hat("implementer")
+            .unwrap();
+        assert_eq!(group_name, "spec_flow");
+        assert_eq!(group.cycles.len(), 2);
     }
 
     #[test]

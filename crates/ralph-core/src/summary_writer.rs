@@ -320,6 +320,7 @@ mod tests {
             completion_requested: false,
             hat_activation_counts: std::collections::HashMap::new(),
             exhausted_hats: std::collections::HashSet::new(),
+            cycle_rotation_indices: std::collections::HashMap::new(),
             last_checkin_at: None,
         }
     }

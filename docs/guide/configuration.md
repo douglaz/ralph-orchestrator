@@ -67,6 +67,21 @@ core:
     - "Fresh context each iteration"
     - "Backpressure is law"
 
+# Rotation — backend cycling across hat groups
+rotation:
+  mode: "cycle"
+  cycle_events: ["review.approved"]
+  groups:
+    spec_flow:
+      hats: ["spec_writer", "implementer", "reviewer"]
+      cycles:
+        - spec_writer: "claude"
+          implementer: "codex"
+          reviewer: "claude"
+        - spec_writer: "codex"
+          implementer: "claude"
+          reviewer: "codex"
+
 # Memories — persistent learning
 memories:
   enabled: true                         # Enable memory system
@@ -182,6 +197,23 @@ Specialized personas for hat-based mode.
 | `max_activations` | integer | No | Limit activations |
 | `backend` | string or list | No | Backend override (list rotates per activation) |
 | `instructions` | string | Yes | Hat-specific prompt |
+
+### rotation
+
+Backend rotation policies across hats.
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `mode` | string | `"none"` | Rotation mode (`none` or `cycle`) |
+| `cycle_events` | list | `[]` | Topics that advance the cycle |
+| `groups` | map | `{}` | Named groups of hats + cycles |
+
+**Cycle group fields:**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `hats` | list | Hat IDs in the group |
+| `cycles` | list | List of mappings `{ hat_id: backend }` |
 
 ## Example Configurations
 
