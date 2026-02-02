@@ -10,7 +10,9 @@
 # Flow:
 #   spec.start -> [spec_writer] -> spec.ready -> [implementer] -> impl.done -> [reviewer]
 #     -> review.changes_requested -> [implementer] -> ...
-#     -> review.approved -> [spec_writer] -> LOOP_COMPLETE (if no new work)
+#     -> review.approved -> [spec_writer] -> work.review.requested
+#     -> [work_finished_reviewer] -> LOOP_COMPLETE
+#     -> [work_finished_reviewer] -> work.gaps_found -> [spec_writer] -> ...
 #
 # Note: Backends rotate only when review.approved is emitted.
 
@@ -29,21 +31,23 @@ rotation:
   cycle_events: ["review.approved"]
   groups:
     spec_flow:
-      hats: ["spec_writer", "implementer", "reviewer"]
+      hats: ["spec_writer", "implementer", "reviewer", "work_finished_reviewer"]
       cycles:
         - spec_writer: "claude"
           implementer: "codex"
           reviewer: "claude"
+          work_finished_reviewer: "codex"
         - spec_writer: "codex"
           implementer: "claude"
           reviewer: "codex"
+          work_finished_reviewer: "claude"
 
 hats:
   spec_writer:
     name: "Spec Writer"
     description: "Performs gap analysis and writes the next highest-priority spec."
-    triggers: ["spec.start", "review.approved"]
-    publishes: ["spec.ready", "LOOP_COMPLETE"]
+    triggers: ["spec.start", "review.approved", "work.gaps_found"]
+    publishes: ["spec.ready", "work.review.requested"]
     instructions: |
       Perform a complete gap analysis between the prompt and what's implemented.
       Do not rely on static code reading alone — run relevant tests and verify behaviors.
@@ -62,7 +66,8 @@ hats:
       follow the repo's spec conventions.
 
       Publish spec.ready when complete.
-      Only if the code + tested behavior fully satisfy the prompt, emit LOOP_COMPLETE.
+      Only if the code + tested behavior fully satisfy the prompt, publish
+      work.review.requested for final verification.
 
   implementer:
     name: "Implementer"
@@ -96,3 +101,18 @@ hats:
 
       If approved:
       - Publish review.approved with a brief summary
+
+  work_finished_reviewer:
+    name: "Work Finished Reviewer"
+    description: "Final verifier that the prompt is fully satisfied."
+    triggers: ["work.review.requested"]
+    publishes: ["LOOP_COMPLETE", "work.gaps_found"]
+    instructions: |
+      Double-check that every requirement from the prompt is fully implemented.
+      Re-run any relevant tests or validations needed to confirm behavior.
+
+      If anything is missing:
+      - Publish work.gaps_found with a clear list of gaps for the spec writer
+
+      If everything is complete:
+      - Publish LOOP_COMPLETE

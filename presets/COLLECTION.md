@@ -251,7 +251,7 @@ hats:
 ## 5. `alternating-backends.yml` — Rotating Backend Pipeline
 
 **Pattern**: Pipeline  
-**Philosophy**: Compare model behavior by alternating backends per review cycle, with a gap-analysis planner.
+**Philosophy**: Compare model behavior by alternating backends per review cycle, with a gap-analysis planner and final completion review.
 
 ```yaml
 # Spec -> implement -> review, with cycle-scoped backend rotation
@@ -261,21 +261,23 @@ rotation:
   cycle_events: ["review.approved"]
   groups:
     spec_flow:
-      hats: ["spec_writer", "implementer", "reviewer"]
+      hats: ["spec_writer", "implementer", "reviewer", "work_finished_reviewer"]
       cycles:
         - spec_writer: "claude"
           implementer: "codex"
           reviewer: "claude"
+          work_finished_reviewer: "codex"
         - spec_writer: "codex"
           implementer: "claude"
           reviewer: "codex"
+          work_finished_reviewer: "claude"
 
 hats:
   spec_writer:
     name: "Spec Writer"
     description: "Performs gap analysis and writes the next highest-priority spec."
-    triggers: ["spec.start", "review.approved"]
-    publishes: ["spec.ready", "LOOP_COMPLETE"]
+    triggers: ["spec.start", "review.approved", "work.gaps_found"]
+    publishes: ["spec.ready", "work.review.requested"]
 
   implementer:
     name: "Implementer"
@@ -287,6 +289,12 @@ hats:
     name: "Reviewer"
     triggers: ["impl.done"]
     publishes: ["review.changes_requested", "review.approved"]
+
+  work_finished_reviewer:
+    name: "Work Finished Reviewer"
+    description: "Final verifier that the prompt is fully satisfied."
+    triggers: ["work.review.requested"]
+    publishes: ["LOOP_COMPLETE", "work.gaps_found"]
 ```
 
 ---
@@ -863,7 +871,7 @@ hats:
 | `adversarial-review` | Security-critical code |
 | `socratic-learning` | Learning a new codebase |
 | `spec-driven` | Features with complex requirements |
-| `alternating-backends` | Gap-analysis planner with cycle-scoped rotation |
+| `alternating-backends` | Gap-analysis planner + final completion review |
 | `mob-programming` | Need multiple perspectives |
 | `scientific-method` | Debugging mysterious bugs |
 | `code-archaeology` | Modifying legacy code |

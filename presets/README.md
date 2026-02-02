@@ -18,7 +18,7 @@ cp presets/feature.yml ralph.yml
 |--------|------|----------|
 | **research.yml** | researcher, synthesizer | Codebase exploration, architecture analysis, no code changes |
 | **docs.yml** | planner, writer, reviewer | Documentation writing with edit/review cycles |
-| **alternating-backends.yml** | spec_writer, implementer, reviewer | Gap-analysis planner with cycle-scoped backend rotation |
+| **alternating-backends.yml** | spec_writer, implementer, reviewer, work_finished_reviewer | Gap-analysis planner with final completion review |
 | **refactor.yml** | planner, refactorer, verifier | Safe incremental refactoring with verification |
 | **debug.yml** | investigator, tester, fixer, verifier | Bug investigation using scientific method |
 | **review.yml** | reviewer, analyzer | Code review without making changes |

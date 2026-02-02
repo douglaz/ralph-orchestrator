@@ -6,7 +6,7 @@
   },
   {
     "name": "alternating-backends",
-    "description": "Spec -> implement -> review with cycle-scoped rotation + gap-analysis planning",
+    "description": "Spec -> implement -> review with cycle-scoped rotation + final completion review",
     "category": "workflow"
   },
   {
