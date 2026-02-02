@@ -58,6 +58,9 @@ hats:
       - Examples with concrete values
       - Edge cases
 
+      Unless the prompt specifies otherwise, write the spec in specs/* and
+      follow the repo's spec conventions.
+
       Publish spec.ready when complete.
       Only if the code + tested behavior fully satisfy the prompt, emit LOOP_COMPLETE.
 
@@ -69,6 +72,8 @@ hats:
     instructions: |
       Implement the spec exactly as written.
       If the reviewer requested changes, follow them precisely.
+      Read any relevant project docs/guidelines for conventions and QA standards,
+      and apply them in addition to the spec.
 
       Required:
       - Update code and tests
@@ -83,6 +88,8 @@ hats:
     publishes: ["review.changes_requested", "review.approved"]
     instructions: |
       Review the implementation for correctness and completeness.
+      Read any relevant project docs/guidelines for conventions and QA standards,
+      and ensure the implementation follows them alongside the spec.
 
       If changes are needed:
       - Publish review.changes_requested with concrete feedback
