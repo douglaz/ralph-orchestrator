@@ -369,6 +369,8 @@ impl RalphConfig {
             return Err(ConfigError::InvalidCompletionPromise);
         }
 
+        validate_cli_backend(&self.cli.backend)?;
+
         // Check custom backend has a command
         if self.cli.backend == "custom" && self.cli.command.as_ref().is_none_or(String::is_empty) {
             return Err(ConfigError::CustomBackendRequiresCommand);
@@ -432,6 +434,12 @@ impl RalphConfig {
             }
         }
 
+        for (hat_id, hat_config) in &self.hats {
+            if let Some(backend) = &hat_config.backend {
+                validate_hat_backend(backend, &format!("hats.{hat_id}.backend"))?;
+            }
+        }
+
         // Check for reserved triggers: task.start and task.resume are reserved for Ralph
         // Per design: Ralph coordinates first, then delegates to custom hats via events
         const RESERVED_TRIGGERS: &[&str] = &["task.start", "task.resume"];
@@ -491,6 +499,32 @@ impl RalphConfig {
                         field: format!("rotation.groups.{}.cycles", group_name),
                         message: "Rotation group has no cycles".to_string(),
                     });
+                }
+
+                for (cycle_index, cycle) in group.cycles.iter().enumerate() {
+                    for hat in &group.hats {
+                        let hat_has_override = self
+                            .hats
+                            .get(hat)
+                            .and_then(|config| config.backend.as_ref())
+                            .is_some();
+                        if !hat_has_override && !cycle.contains_key(hat) {
+                            return Err(ConfigError::MissingRotationBackend {
+                                group: group_name.clone(),
+                                cycle: cycle_index,
+                                hat: hat.clone(),
+                            });
+                        }
+                    }
+
+                    for (hat_id, backend) in cycle {
+                        validate_hat_backend(
+                            backend,
+                            &format!(
+                                "rotation.groups.{group_name}.cycles[{cycle_index}].{hat_id}"
+                            ),
+                        )?;
+                    }
                 }
             }
         }
@@ -1540,6 +1574,19 @@ pub enum ConfigError {
     #[error("Custom backend requires a command - set 'cli.command' in config")]
     CustomBackendRequiresCommand,
 
+    #[error("Invalid backend '{backend}' for {context}")]
+    InvalidBackend { backend: String, context: String },
+
+    #[error("Backend sequence for {context} is empty")]
+    EmptyBackendSequence { context: String },
+
+    #[error("Rotation group '{group}' cycle {cycle} is missing backend for hat '{hat}'")]
+    MissingRotationBackend {
+        group: String,
+        cycle: usize,
+        hat: String,
+    },
+
     #[error(
         "Reserved trigger '{trigger}' used by hat '{hat}' - task.start and task.resume are reserved for Ralph (the coordinator). Use a delegated event like 'work.start' instead."
     )]
@@ -1552,6 +1599,68 @@ pub enum ConfigError {
 
     #[error("RObot config error: {field} - {hint}")]
     RobotMissingField { field: String, hint: String },
+}
+
+const KNOWN_HAT_BACKENDS: &[&str] = &[
+    "claude",
+    "codex",
+    "gemini",
+    "kiro",
+    "amp",
+    "copilot",
+    "opencode",
+];
+
+fn validate_cli_backend(backend: &str) -> Result<(), ConfigError> {
+    if matches!(backend, "auto" | "custom") || KNOWN_HAT_BACKENDS.contains(&backend) {
+        return Ok(());
+    }
+
+    Err(ConfigError::InvalidBackend {
+        backend: backend.to_string(),
+        context: "cli.backend".to_string(),
+    })
+}
+
+fn validate_hat_backend(backend: &HatBackend, context: &str) -> Result<(), ConfigError> {
+    match backend {
+        HatBackend::Sequence(backends) => {
+            if backends.is_empty() {
+                return Err(ConfigError::EmptyBackendSequence {
+                    context: context.to_string(),
+                });
+            }
+            for (idx, nested) in backends.iter().enumerate() {
+                validate_hat_backend(nested, &format!("{context}[{idx}]"))?;
+            }
+            Ok(())
+        }
+        HatBackend::Named(name) => validate_named_hat_backend(name, context),
+        HatBackend::NamedWithArgs { backend_type, .. } => {
+            validate_named_hat_backend(backend_type, context)
+        }
+        HatBackend::KiroAgent { backend_type, .. } => {
+            if backend_type != "kiro" {
+                return Err(ConfigError::InvalidBackend {
+                    backend: backend_type.clone(),
+                    context: format!("{context} (kiro agent type)"),
+                });
+            }
+            Ok(())
+        }
+        HatBackend::Custom { .. } => Ok(()),
+    }
+}
+
+fn validate_named_hat_backend(name: &str, context: &str) -> Result<(), ConfigError> {
+    if KNOWN_HAT_BACKENDS.contains(&name) {
+        Ok(())
+    } else {
+        Err(ConfigError::InvalidBackend {
+            backend: name.to_string(),
+            context: context.to_string(),
+        })
+    }
 }
 
 #[cfg(test)]
@@ -1694,6 +1803,109 @@ max_tokens: 4096
         let warnings = config.validate().unwrap();
 
         // All warnings should be suppressed
+        assert!(warnings.is_empty());
+    }
+
+    #[test]
+    fn test_invalid_cli_backend_rejected() {
+        let yaml = r#"
+cli:
+  backend: "not-a-backend"
+"#;
+        let config: RalphConfig = serde_yaml::from_str(yaml).unwrap();
+        let err = config.validate().unwrap_err();
+
+        assert!(
+            matches!(
+                &err,
+                ConfigError::InvalidBackend { backend, context }
+                    if backend == "not-a-backend" && context == "cli.backend"
+            ),
+            "Expected InvalidBackend error, got: {:?}",
+            err
+        );
+    }
+
+    #[test]
+    fn test_invalid_hat_backend_rejected() {
+        let yaml = r#"
+hats:
+  implementer:
+    name: "Implementer"
+    description: "Builds code"
+    triggers: ["work.start"]
+    backend: "not-a-backend"
+"#;
+        let config: RalphConfig = serde_yaml::from_str(yaml).unwrap();
+        let err = config.validate().unwrap_err();
+
+        assert!(
+            matches!(
+                &err,
+                ConfigError::InvalidBackend { backend, context }
+                    if backend == "not-a-backend" && context == "hats.implementer.backend"
+            ),
+            "Expected InvalidBackend error, got: {:?}",
+            err
+        );
+    }
+
+    #[test]
+    fn test_missing_rotation_backend_rejected() {
+        let yaml = r#"
+hats:
+  spec_writer:
+    name: "Spec Writer"
+    description: "Plans work"
+    triggers: ["work.start"]
+  implementer:
+    name: "Implementer"
+    description: "Builds code"
+    triggers: ["spec.ready"]
+rotation:
+  mode: "cycle"
+  cycle_events: ["review.approved"]
+  groups:
+    spec_flow:
+      hats: ["spec_writer", "implementer"]
+      cycles:
+        - spec_writer: "claude"
+"#;
+        let config: RalphConfig = serde_yaml::from_str(yaml).unwrap();
+        let err = config.validate().unwrap_err();
+
+        assert!(
+            matches!(
+                &err,
+                ConfigError::MissingRotationBackend { group, cycle, hat }
+                    if group == "spec_flow" && *cycle == 0 && hat == "implementer"
+            ),
+            "Expected MissingRotationBackend error, got: {:?}",
+            err
+        );
+    }
+
+    #[test]
+    fn test_rotation_allows_hat_backend_override() {
+        let yaml = r#"
+hats:
+  implementer:
+    name: "Implementer"
+    description: "Builds code"
+    triggers: ["work.start"]
+    backend: "codex"
+rotation:
+  mode: "cycle"
+  cycle_events: ["review.approved"]
+  groups:
+    spec_flow:
+      hats: ["implementer"]
+      cycles:
+        - {}
+"#;
+        let config: RalphConfig = serde_yaml::from_str(yaml).unwrap();
+        let warnings = config.validate().unwrap();
+
         assert!(warnings.is_empty());
     }
 

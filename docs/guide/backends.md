@@ -224,6 +224,8 @@ rotation:
 Notes:
 - Explicit `hats.<hat>.backend` overrides cycle rotation for that hat.
 - Cycle events advance every group defined under `rotation.groups`.
+- Hats listed in a cycle group must be mapped in every cycle unless they have an explicit
+  `hats.<hat>.backend`; missing mappings are configuration errors (no fallback to global backend).
 
 ## Custom Backends
 

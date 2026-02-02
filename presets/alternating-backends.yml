@@ -15,6 +15,8 @@
 #     -> [work_finished_reviewer] -> work.gaps_found -> [spec_writer] -> ...
 #
 # Note: Backends rotate only when review.approved is emitted.
+# If a hat is listed in a rotation group, each cycle must define its backend unless
+# that hat has hats.<hat>.backend set (no fallback to cli.backend).
 
 event_loop:
   starting_event: "spec.start"

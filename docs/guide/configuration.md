@@ -215,6 +215,10 @@ Backend rotation policies across hats.
 | `hats` | list | Hat IDs in the group |
 | `cycles` | list | List of mappings `{ hat_id: backend }` |
 
+Each cycle must specify a backend for every hat in `hats` unless that hat has an explicit
+`hats.<hat>.backend` override. Missing mappings are configuration errors (no fallback to
+`cli.backend`).
+
 ## Example Configurations
 
 ### Traditional Mode (Minimal)

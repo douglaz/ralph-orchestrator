@@ -297,6 +297,9 @@ hats:
     publishes: ["LOOP_COMPLETE", "work.gaps_found"]
 ```
 
+Note: If a hat is listed in a rotation group, every cycle must define its backend unless
+that hat has `hats.<hat>.backend` set (no fallback to `cli.backend`).
+
 ---
 
 ## 6. `mob-programming.yml` — Virtual Mob Session

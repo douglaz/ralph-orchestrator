@@ -4,7 +4,7 @@
 //! the Ralph orchestration loop, along with supporting types and helper
 //! functions for PTY execution and termination handling.
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use ralph_adapters::{
     CliBackend, CliExecutor, ConsoleStreamHandler, OutputFormat as BackendOutputFormat,
     PrettyStreamHandler, PtyConfig, PtyExecutor, QuietStreamHandler, TuiStreamHandler,
@@ -776,6 +776,18 @@ pub async fn run_loop_impl(
         // Step 1: Get hat backend configuration for the active hat
         // Use display_hat (the active hat) instead of hat_id ("ralph" in multi-hat mode)
         let hat_backend_opt = event_loop.get_hat_backend_for_execution(&display_hat);
+        if hat_backend_opt.is_none() && config.rotation.is_cycle() {
+            if let Some((group_name, _)) =
+                config.rotation.cycle_group_for_hat(display_hat.as_str())
+            {
+                bail!(
+                    "Cycle rotation enabled for hat '{}' (group '{}'), but no backend was resolved for the current cycle. Define a backend for this hat in every cycle or set hats.{}.backend.",
+                    display_hat,
+                    group_name,
+                    display_hat
+                );
+            }
+        }
 
         // Step 2: Resolve effective backend and determine backend name for timeout
         // Note: backend_name_for_timeout is owned String to avoid lifetime issues with hat_backend reference
@@ -819,13 +831,11 @@ pub async fn run_loop_impl(
                             (hat_backend_instance, backend_name)
                         }
                         Err(e) => {
-                            // Failed to create backend from hat config - fall back to global
-                            warn!(
-                                "Failed to create backend from hat configuration for '{}': {}. Falling back to global backend.",
-                                display_hat, e
+                            bail!(
+                                "Invalid backend configuration for hat '{}': {}. No fallback backend is allowed.",
+                                display_hat,
+                                e
                             );
-                            // IMPORTANT: Use global backend name for timeout since we're using global backend
-                            (backend.clone(), config.cli.backend.clone())
                         }
                     }
                 }
