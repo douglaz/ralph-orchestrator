@@ -251,7 +251,7 @@ hats:
 ## 5. `alternating-backends.yml` — Rotating Backend Pipeline
 
 **Pattern**: Pipeline  
-**Philosophy**: Compare model behavior by alternating backends per review cycle.
+**Philosophy**: Compare model behavior by alternating backends per review cycle, with a gap-analysis planner.
 
 ```yaml
 # Spec -> implement -> review, with cycle-scoped backend rotation
@@ -273,11 +273,13 @@ rotation:
 hats:
   spec_writer:
     name: "Spec Writer"
+    description: "Performs gap analysis and writes the next highest-priority spec."
     triggers: ["spec.start", "review.approved"]
     publishes: ["spec.ready", "LOOP_COMPLETE"]
 
   implementer:
     name: "Implementer"
+    description: "Implements the approved spec and reviewer change requests."
     triggers: ["spec.ready", "review.changes_requested"]
     publishes: ["impl.done"]
 
@@ -861,7 +863,7 @@ hats:
 | `adversarial-review` | Security-critical code |
 | `socratic-learning` | Learning a new codebase |
 | `spec-driven` | Features with complex requirements |
-| `alternating-backends` | Compare Claude/Codex across review cycles |
+| `alternating-backends` | Gap-analysis planner with cycle-scoped rotation |
 | `mob-programming` | Need multiple perspectives |
 | `scientific-method` | Debugging mysterious bugs |
 | `code-archaeology` | Modifying legacy code |

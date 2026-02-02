@@ -1,6 +1,8 @@
 # Alternating Backends Preset
 #
 # Spec -> Implement -> Review with cycle-scoped backend rotation.
+# Spec writer performs a full gap analysis (including tests) and only emits
+# LOOP_COMPLETE when the prompt is fully satisfied by the tested behavior.
 #
 # Usage:
 #   ralph run --config presets/alternating-backends.yml --prompt "Add X"
