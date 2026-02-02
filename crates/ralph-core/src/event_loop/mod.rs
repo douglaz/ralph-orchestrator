@@ -1423,6 +1423,14 @@ impl EventLoop {
     fn determine_active_hat_ids(&self, events: &[Event]) -> Vec<HatId> {
         let mut active_hat_ids = Vec::new();
         for event in events {
+            if let Some(target) = &event.target {
+                if self.registry.get(target).is_some()
+                    && !active_hat_ids.iter().any(|id| id == target)
+                {
+                    active_hat_ids.push(target.clone());
+                }
+                continue;
+            }
             if let Some(hat) = self.registry.get_for_topic(event.topic.as_str()) {
                 // Avoid duplicates
                 if !active_hat_ids.iter().any(|id| id == &hat.id) {

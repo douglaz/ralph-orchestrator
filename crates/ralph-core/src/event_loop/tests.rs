@@ -1798,6 +1798,34 @@ hats:
 }
 
 #[test]
+fn test_targeted_event_selects_target_hat() {
+    let yaml = r#"
+hats:
+  spec_writer:
+    name: "Spec Writer"
+    description: "Plans work"
+    triggers: ["spec.start"]
+  work_finished_reviewer:
+    name: "Work Finished Reviewer"
+    description: "Final check"
+    triggers: ["work.review.requested"]
+"#;
+    let config: RalphConfig = serde_yaml::from_str(yaml).unwrap();
+    let mut event_loop = EventLoop::new(config);
+
+    let targeted = Event::new("spec.start", "Test")
+        .with_target(HatId::new("work_finished_reviewer"));
+    event_loop.bus.publish(targeted);
+
+    assert!(event_loop.build_prompt(&HatId::new("ralph")).is_some());
+
+    let active = event_loop
+        .primary_active_hat_id()
+        .expect("Expected an active hat");
+    assert_eq!(active.as_str(), "work_finished_reviewer");
+}
+
+#[test]
 fn test_cycle_rotation_activates_single_hat_per_iteration() {
     let yaml = r#"
 rotation:
