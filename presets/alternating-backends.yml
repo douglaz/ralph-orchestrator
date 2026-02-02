@@ -39,11 +39,16 @@ rotation:
 hats:
   spec_writer:
     name: "Spec Writer"
-    description: "Writes a clear spec before implementation."
+    description: "Performs gap analysis and writes the next highest-priority spec."
     triggers: ["spec.start", "review.approved"]
     publishes: ["spec.ready", "LOOP_COMPLETE"]
     instructions: |
-      Write a short, unambiguous spec for the requested change.
+      Perform a complete gap analysis between the prompt and what's implemented.
+      Do not rely on static code reading alone — run relevant tests and verify behaviors.
+
+      If there are gaps:
+      - Pick the highest-priority gap
+      - Write a detailed, unambiguous spec for the change
 
       Include:
       - Summary (1 sentence)
@@ -52,7 +57,7 @@ hats:
       - Edge cases
 
       Publish spec.ready when complete.
-      If there is no new work, emit LOOP_COMPLETE.
+      Only if the code + tested behavior fully satisfy the prompt, emit LOOP_COMPLETE.
 
   implementer:
     name: "Implementer"
@@ -61,6 +66,7 @@ hats:
     publishes: ["impl.done"]
     instructions: |
       Implement the spec exactly as written.
+      If the reviewer requested changes, follow them precisely.
 
       Required:
       - Update code and tests
