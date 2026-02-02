@@ -55,6 +55,7 @@ hats:
       If there are gaps:
       - Pick the highest-priority gap
       - Write a detailed, unambiguous spec for the change
+      - Seriously consider any gaps listed in work.gaps_found
 
       Include:
       - Summary (1 sentence)
@@ -79,6 +80,7 @@ hats:
       If the reviewer requested changes, follow them precisely.
       Read any relevant project docs/guidelines for conventions and QA standards,
       and apply them in addition to the spec.
+      Commit the changes unless the original prompt says otherwise.
 
       Required:
       - Update code and tests
