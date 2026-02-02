@@ -226,6 +226,8 @@ Notes:
 - Cycle events advance every group defined under `rotation.groups`.
 - Hats listed in a cycle group must be mapped in every cycle unless they have an explicit
   `hats.<hat>.backend`; missing mappings are configuration errors (no fallback to global backend).
+- In cycle-rotation mode, Ralph activates a single hat per iteration (others remain queued)
+  so the backend always matches the active role.
 
 ## Custom Backends
 

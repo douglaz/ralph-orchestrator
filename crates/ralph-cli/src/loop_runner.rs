@@ -712,10 +712,21 @@ pub async fn run_loop_impl(
 
         let iteration = event_loop.state().iteration + 1;
 
+        // Build prompt for this hat
+        let prompt = match event_loop.build_prompt(&hat_id) {
+            Some(p) => p,
+            None => {
+                error!("Failed to build prompt for hat '{}'", hat_id);
+                continue;
+            }
+        };
+
         // Determine which hat to display in iteration separator
         // When Ralph is coordinating (hat_id == "ralph"), show the active hat being worked on
         let display_hat = if hat_id.as_str() == "ralph" {
-            event_loop.get_active_hat_id()
+            event_loop
+                .primary_active_hat_id()
+                .unwrap_or_else(|| hat_id.clone())
         } else {
             hat_id.clone()
         };
@@ -750,15 +761,6 @@ pub async fn run_loop_impl(
             "Iteration {}/{} - {} active",
             iteration, config.event_loop.max_iterations, hat_id
         );
-
-        // Build prompt for this hat
-        let prompt = match event_loop.build_prompt(&hat_id) {
-            Some(p) => p,
-            None => {
-                error!("Failed to build prompt for hat '{}'", hat_id);
-                continue;
-            }
-        };
 
         // In verbose mode, print the full prompt before execution
         if verbosity == Verbosity::Verbose {

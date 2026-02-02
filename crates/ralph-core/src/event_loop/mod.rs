@@ -460,6 +460,16 @@ impl EventLoop {
         &self.registry
     }
 
+    /// Returns the active hats from the last prompt build (ordered).
+    pub fn last_active_hat_ids(&self) -> &[HatId] {
+        &self.state.last_active_hats
+    }
+
+    /// Returns the primary active hat from the last prompt build, if any.
+    pub fn primary_active_hat_id(&self) -> Option<HatId> {
+        self.state.last_active_hats.first().cloned()
+    }
+
     /// Gets the backend configuration for a hat.
     ///
     /// If the hat has a backend configured, returns that.
@@ -804,6 +814,7 @@ impl EventLoop {
     /// primed memories to the prompt context. If a scratchpad file exists and is
     /// non-empty, its content is also prepended (before memories).
     pub fn build_prompt(&mut self, hat_id: &HatId) -> Option<String> {
+        self.state.last_active_hats.clear();
         // Handle "ralph" hat - the constant coordinator
         // Per spec: "Hatless Ralph is constant — Cannot be replaced, overwritten, or configured away"
         if hat_id.as_str() == "ralph" {
@@ -841,10 +852,49 @@ impl EventLoop {
                 // Deterministic ordering (avoid HashMap iteration order nondeterminism).
                 all_hat_ids.sort_by(|a, b| a.as_str().cmp(b.as_str()));
 
+                // In cycle-rotation mode, only activate a single hat per iteration to
+                // ensure backend selection matches the active role.
+                let selected_hat_id = if self.config.rotation.is_cycle() {
+                    let mut selected: Option<HatId> = None;
+                    for id in &all_hat_ids {
+                        if id.as_str() == "ralph" {
+                            continue;
+                        }
+                        if self
+                            .bus
+                            .peek_pending(id)
+                            .map_or(false, |events| !events.is_empty())
+                        {
+                            selected = Some(id.clone());
+                            break;
+                        }
+                    }
+                    if selected.is_none() {
+                        for id in &all_hat_ids {
+                            if self
+                                .bus
+                                .peek_pending(id)
+                                .map_or(false, |events| !events.is_empty())
+                            {
+                                selected = Some(id.clone());
+                                break;
+                            }
+                        }
+                    }
+                    selected
+                } else {
+                    None
+                };
+
                 let mut all_events = Vec::new();
                 let mut system_events = Vec::new();
 
                 for id in &all_hat_ids {
+                    if let Some(ref selected) = selected_hat_id {
+                        if id != selected {
+                            continue;
+                        }
+                    }
                     let pending = self.bus.take_pending(id);
                     if pending.is_empty() {
                         continue;
@@ -881,6 +931,7 @@ impl EventLoop {
 
                 // Determine which hats are active based on regular events
                 let active_hat_ids = self.determine_active_hat_ids(&regular_events);
+                self.state.last_active_hats = active_hat_ids.clone();
                 self.record_hat_activations(&active_hat_ids);
                 let active_hats = self.determine_active_hats(&regular_events);
 
@@ -940,6 +991,7 @@ impl EventLoop {
             "build_prompt: routing to build_custom_hat() for '{}'",
             hat_id.as_str()
         );
+        self.state.last_active_hats = vec![hat_id.clone()];
         Some(
             self.instruction_builder
                 .build_custom_hat(hat, &events_context),

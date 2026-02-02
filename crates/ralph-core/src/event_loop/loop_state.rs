@@ -45,6 +45,9 @@ pub struct LoopState {
     /// Current cycle rotation indices per group.
     pub cycle_rotation_indices: HashMap<String, u32>,
 
+    /// Active hats used to build the current prompt (ordered).
+    pub last_active_hats: Vec<HatId>,
+
     /// When the last Telegram check-in message was sent.
     /// `None` means no check-in has been sent yet.
     pub last_checkin_at: Option<Instant>,
@@ -68,6 +71,7 @@ impl Default for LoopState {
             hat_activation_counts: HashMap::new(),
             exhausted_hats: HashSet::new(),
             cycle_rotation_indices: HashMap::new(),
+            last_active_hats: Vec::new(),
             last_checkin_at: None,
         }
     }

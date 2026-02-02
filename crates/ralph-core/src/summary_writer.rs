@@ -321,6 +321,7 @@ mod tests {
             hat_activation_counts: std::collections::HashMap::new(),
             exhausted_hats: std::collections::HashSet::new(),
             cycle_rotation_indices: std::collections::HashMap::new(),
+            last_active_hats: Vec::new(),
             last_checkin_at: None,
         }
     }

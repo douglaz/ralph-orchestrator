@@ -219,6 +219,9 @@ Each cycle must specify a backend for every hat in `hats` unless that hat has an
 `hats.<hat>.backend` override. Missing mappings are configuration errors (no fallback to
 `cli.backend`).
 
+When cycle rotation is enabled, Ralph activates a single hat per iteration (others remain queued)
+so backend selection always matches the active role.
+
 ## Example Configurations
 
 ### Traditional Mode (Minimal)

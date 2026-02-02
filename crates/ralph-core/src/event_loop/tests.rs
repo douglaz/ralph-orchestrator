@@ -1798,6 +1798,49 @@ hats:
 }
 
 #[test]
+fn test_cycle_rotation_activates_single_hat_per_iteration() {
+    let yaml = r#"
+rotation:
+  mode: "cycle"
+  cycle_events: ["review.approved"]
+  groups:
+    spec_flow:
+      hats: ["spec_writer", "work_finished_reviewer"]
+      cycles:
+        - spec_writer: "claude"
+          work_finished_reviewer: "codex"
+hats:
+  spec_writer:
+    name: "Spec Writer"
+    description: "Plans work"
+    triggers: ["spec.start"]
+  work_finished_reviewer:
+    name: "Work Finished Reviewer"
+    description: "Final check"
+    triggers: ["work.review.requested"]
+"#;
+    let config: RalphConfig = serde_yaml::from_str(yaml).unwrap();
+    let mut event_loop = EventLoop::new(config);
+
+    event_loop.bus.publish(Event::new("spec.start", ""));
+    event_loop
+        .bus
+        .publish(Event::new("work.review.requested", ""));
+
+    assert!(event_loop.build_prompt(&HatId::new("ralph")).is_some());
+
+    let active_hats = event_loop.last_active_hat_ids();
+    assert_eq!(active_hats.len(), 1);
+    assert_eq!(active_hats[0].as_str(), "spec_writer");
+
+    let remaining = event_loop
+        .bus
+        .peek_pending(&HatId::new("work_finished_reviewer"))
+        .expect("work_finished_reviewer should remain queued");
+    assert!(!remaining.is_empty());
+}
+
+#[test]
 fn test_done_section_suppressed_for_active_hat_via_event_loop() {
     // When a hat is active (triggered by an event), the DONE section should NOT appear.
     // This prevents intermediate hats from seeing completion instructions.
