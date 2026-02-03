@@ -855,6 +855,9 @@ pub async fn run_loop_impl(
         let timeout_secs = config.adapter_settings(&backend_name_for_timeout).timeout;
         let timeout = Some(Duration::from_secs(timeout_secs));
 
+        // Log resolved backend for this iteration/hat (diagnostics only).
+        event_loop.log_backend_selection(iteration, &display_hat, &backend_name_for_timeout);
+
         // For TUI mode, get the shared lines buffer for this iteration.
         // The buffer is owned by TuiState's IterationBuffer, so writes from
         // TuiStreamHandler appear immediately in the TUI (real-time streaming).

@@ -1583,6 +1583,18 @@ impl EventLoop {
         &mut self.bus
     }
 
+    /// Logs the resolved backend for an iteration/hat pair.
+    pub fn log_backend_selection(&self, iteration: u32, hat_id: &HatId, backend: &str) {
+        self.diagnostics.log_orchestration(
+            iteration,
+            "loop",
+            crate::diagnostics::OrchestrationEvent::BackendSelected {
+                hat: hat_id.to_string(),
+                backend: backend.to_string(),
+            },
+        );
+    }
+
     /// Processes output from a hat execution.
     ///
     /// Returns the termination reason if the loop should stop.

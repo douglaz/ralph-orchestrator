@@ -16,6 +16,7 @@ pub struct OrchestrationEntry {
 pub enum OrchestrationEvent {
     IterationStarted,
     HatSelected { hat: String, reason: String },
+    BackendSelected { hat: String, backend: String },
     EventPublished { topic: String },
     BackpressureTriggered { reason: String },
     LoopTerminated { reason: String },
@@ -69,6 +70,10 @@ mod tests {
             OrchestrationEvent::HatSelected {
                 hat: "ralph".to_string(),
                 reason: "pending_events".to_string(),
+            },
+            OrchestrationEvent::BackendSelected {
+                hat: "spec_writer".to_string(),
+                backend: "claude".to_string(),
             },
             OrchestrationEvent::EventPublished {
                 topic: "build.start".to_string(),
